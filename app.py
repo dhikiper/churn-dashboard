@@ -55,4 +55,71 @@ else:
         gender = st.selectbox("Gender", ["Female", "Male"])
         senior = st.selectbox("Senior Citizen", yn)
         partner = st.selectbox("Partner", yn)
-        dependents = st.selectbox("Dependents",
+        dependents = st.selectbox("Dependents", yn)
+        tenure = st.slider("Tenure (months)", 0, 72, 12)
+        phone = st.selectbox("Phone Service", yn)
+        multi = st.selectbox("Multiple Lines", ["No", "Yes", "No phone service"])
+        internet = st.selectbox("Internet Service", ["DSL", "Fiber optic", "No"])
+        contract = st.selectbox("Contract", ["Month-to-month", "One year", "Two year"])
+
+    with right:
+        security = st.selectbox("Online Security", svc)
+        backup = st.selectbox("Online Backup", svc)
+        device = st.selectbox("Device Protection", svc)
+        support = st.selectbox("Tech Support", svc)
+        stv = st.selectbox("Streaming TV", svc)
+        smovie = st.selectbox("Streaming Movies", svc)
+        paperless = st.selectbox("Paperless Billing", yn)
+        payment = st.selectbox(
+            "Payment Method",
+            [
+                "Electronic check",
+                "Mailed check",
+                "Bank transfer (automatic)",
+                "Credit card (automatic)",
+            ],
+        )
+        monthly = st.slider("Monthly Charges ($)", 18.0, 120.0, 70.0)
+
+    if st.button("Predict"):
+        row = {
+            "gender": gender,
+            "SeniorCitizen": senior,
+            "Partner": partner,
+            "Dependents": dependents,
+            "tenure": tenure,
+            "PhoneService": phone,
+            "MultipleLines": multi,
+            "InternetService": internet,
+            "OnlineSecurity": security,
+            "OnlineBackup": backup,
+            "DeviceProtection": device,
+            "TechSupport": support,
+            "StreamingTV": stv,
+            "StreamingMovies": smovie,
+            "Contract": contract,
+            "PaperlessBilling": paperless,
+            "PaymentMethod": payment,
+            "MonthlyCharges": monthly,
+            "TotalCharges": monthly * tenure,
+        }
+        service_cols = [
+            "OnlineSecurity", "OnlineBackup", "DeviceProtection",
+            "TechSupport", "StreamingTV", "StreamingMovies",
+        ]
+        row["NumServices"] = sum(row[k] == "Yes" for k in service_cols)
+
+        x = pd.get_dummies(pd.DataFrame([row]))
+        x = x.reindex(columns=model_cols, fill_value=0)
+
+        score = model.predict_proba(x)[0][1]
+        st.metric("Churn Risk Score", f"{score:.0%}")
+        st.progress(float(score))
+        if score >= 0.5:
+            st.error("High risk: consider a promotion or a contract offer.")
+        else:
+            st.success("Low risk.")
+        st.caption(
+            "Note: this is a risk score, not a calibrated probability. "
+            "Total charges are estimated as monthly charges x tenure."
+        )
