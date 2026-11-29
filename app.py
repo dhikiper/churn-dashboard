@@ -5,13 +5,16 @@ import matplotlib.pyplot as plt
 
 st.set_page_config(page_title="Customer Churn", layout="wide")
 
+
 @st.cache_data
 def load_data():
     return pd.read_csv("telco_clean.csv")
 
+
 @st.cache_resource
 def load_model():
     return joblib.load("churn_model.pkl"), joblib.load("model_columns.pkl")
+
 
 df = load_data()
 model, model_cols = load_model()
@@ -26,8 +29,10 @@ if page == "Analisis Data":
     c2.metric("Tingkat Churn", f"{(df['Churn'] == 'Yes').mean():.1%}")
     c3.metric("Rata-rata Tenure", f"{df['tenure'].mean():.0f} bulan")
 
-    col = st.selectbox("Lihat churn berdasarkan:",
-                       ["Contract", "InternetService", "PaymentMethod", "SeniorCitizen"])
+    col = st.selectbox(
+        "Lihat churn berdasarkan:",
+        ["Contract", "InternetService", "PaymentMethod", "SeniorCitizen"],
+    )
     pct = pd.crosstab(df[col], df["Churn"], normalize="index") * 100
 
     fig, ax = plt.subplots(figsize=(7, 4))
@@ -35,7 +40,8 @@ if page == "Analisis Data":
     ax.set_ylabel("Persen (%)")
     plt.xticks(rotation=0)
     st.pyplot(fig)
-  else:
+
+else:
     st.title("Prediksi Risiko Churn Pelanggan")
 
     yn = ["No", "Yes"]
@@ -61,24 +67,44 @@ if page == "Analisis Data":
         stv = st.selectbox("Streaming TV", svc)
         smovie = st.selectbox("Streaming Movies", svc)
         paperless = st.selectbox("Paperless Billing", yn)
-        payment = st.selectbox("Payment Method", ["Electronic check", "Mailed check",
-                               "Bank transfer (automatic)", "Credit card (automatic)"])
+        payment = st.selectbox(
+            "Payment Method",
+            [
+                "Electronic check",
+                "Mailed check",
+                "Bank transfer (automatic)",
+                "Credit card (automatic)",
+            ],
+        )
         monthly = st.slider("Monthly Charges", 18.0, 120.0, 70.0)
 
-        if st.button("Prediksi"):
+    if st.button("Prediksi"):
         row = {
-            "gender": gender, "SeniorCitizen": senior, "Partner": partner,
-            "Dependents": dependents, "tenure": tenure, "PhoneService": phone,
-            "MultipleLines": multi, "InternetService": internet,
-            "OnlineSecurity": security, "OnlineBackup": backup,
-            "DeviceProtection": device, "TechSupport": support,
-            "StreamingTV": stv, "StreamingMovies": smovie, "Contract": contract,
-            "PaperlessBilling": paperless, "PaymentMethod": payment,
-            "MonthlyCharges": monthly, "TotalCharges": monthly * tenure,
+            "gender": gender,
+            "SeniorCitizen": senior,
+            "Partner": partner,
+            "Dependents": dependents,
+            "tenure": tenure,
+            "PhoneService": phone,
+            "MultipleLines": multi,
+            "InternetService": internet,
+            "OnlineSecurity": security,
+            "OnlineBackup": backup,
+            "DeviceProtection": device,
+            "TechSupport": support,
+            "StreamingTV": stv,
+            "StreamingMovies": smovie,
+            "Contract": contract,
+            "PaperlessBilling": paperless,
+            "PaymentMethod": payment,
+            "MonthlyCharges": monthly,
+            "TotalCharges": monthly * tenure,
         }
-        row["NumServices"] = sum(row[k] == "Yes" for k in
-            ["OnlineSecurity", "OnlineBackup", "DeviceProtection",
-             "TechSupport", "StreamingTV", "StreamingMovies"])
+        service_cols = [
+            "OnlineSecurity", "OnlineBackup", "DeviceProtection",
+            "TechSupport", "StreamingTV", "StreamingMovies",
+        ]
+        row["NumServices"] = sum(row[k] == "Yes" for k in service_cols)
 
         x = pd.get_dummies(pd.DataFrame([row]))
         x = x.reindex(columns=model_cols, fill_value=0)
