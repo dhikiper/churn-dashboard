@@ -1,0 +1,92 @@
+import streamlit as st
+import pandas as pd
+import joblib
+import matplotlib.pyplot as plt
+
+st.set_page_config(page_title="Customer Churn", layout="wide")
+
+@st.cache_data
+def load_data():
+    return pd.read_csv("telco_clean.csv")
+
+@st.cache_resource
+def load_model():
+    return joblib.load("churn_model.pkl"), joblib.load("model_columns.pkl")
+
+df = load_data()
+model, model_cols = load_model()
+
+page = st.sidebar.radio("Halaman", ["Analisis Data", "Prediksi Churn"])
+
+if page == "Analisis Data":
+    st.title("Analisis Customer Churn")
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric("Total Pelanggan", f"{len(df):,}")
+    c2.metric("Tingkat Churn", f"{(df['Churn'] == 'Yes').mean():.1%}")
+    c3.metric("Rata-rata Tenure", f"{df['tenure'].mean():.0f} bulan")
+
+    col = st.selectbox("Lihat churn berdasarkan:",
+                       ["Contract", "InternetService", "PaymentMethod", "SeniorCitizen"])
+    pct = pd.crosstab(df[col], df["Churn"], normalize="index") * 100
+
+    fig, ax = plt.subplots(figsize=(7, 4))
+    pct.plot(kind="bar", stacked=True, ax=ax)
+    ax.set_ylabel("Persen (%)")
+    plt.xticks(rotation=0)
+    st.pyplot(fig)
+  else:
+    st.title("Prediksi Risiko Churn Pelanggan")
+
+    yn = ["No", "Yes"]
+    svc = ["No", "Yes", "No internet service"]
+    left, right = st.columns(2)
+
+    with left:
+        gender = st.selectbox("Gender", ["Female", "Male"])
+        senior = st.selectbox("Senior Citizen", yn)
+        partner = st.selectbox("Partner", yn)
+        dependents = st.selectbox("Dependents", yn)
+        tenure = st.slider("Tenure (bulan)", 0, 72, 12)
+        phone = st.selectbox("Phone Service", yn)
+        multi = st.selectbox("Multiple Lines", ["No", "Yes", "No phone service"])
+        internet = st.selectbox("Internet Service", ["DSL", "Fiber optic", "No"])
+        contract = st.selectbox("Contract", ["Month-to-month", "One year", "Two year"])
+
+    with right:
+        security = st.selectbox("Online Security", svc)
+        backup = st.selectbox("Online Backup", svc)
+        device = st.selectbox("Device Protection", svc)
+        support = st.selectbox("Tech Support", svc)
+        stv = st.selectbox("Streaming TV", svc)
+        smovie = st.selectbox("Streaming Movies", svc)
+        paperless = st.selectbox("Paperless Billing", yn)
+        payment = st.selectbox("Payment Method", ["Electronic check", "Mailed check",
+                               "Bank transfer (automatic)", "Credit card (automatic)"])
+        monthly = st.slider("Monthly Charges", 18.0, 120.0, 70.0)
+
+        if st.button("Prediksi"):
+        row = {
+            "gender": gender, "SeniorCitizen": senior, "Partner": partner,
+            "Dependents": dependents, "tenure": tenure, "PhoneService": phone,
+            "MultipleLines": multi, "InternetService": internet,
+            "OnlineSecurity": security, "OnlineBackup": backup,
+            "DeviceProtection": device, "TechSupport": support,
+            "StreamingTV": stv, "StreamingMovies": smovie, "Contract": contract,
+            "PaperlessBilling": paperless, "PaymentMethod": payment,
+            "MonthlyCharges": monthly, "TotalCharges": monthly * tenure,
+        }
+        row["NumServices"] = sum(row[k] == "Yes" for k in
+            ["OnlineSecurity", "OnlineBackup", "DeviceProtection",
+             "TechSupport", "StreamingTV", "StreamingMovies"])
+
+        x = pd.get_dummies(pd.DataFrame([row]))
+        x = x.reindex(columns=model_cols, fill_value=0)
+
+        score = model.predict_proba(x)[0][1]
+        st.metric("Skor Risiko Churn", f"{score:.0%}")
+        st.progress(float(score))
+        if score >= 0.5:
+            st.error("Risiko tinggi: pertimbangkan promo atau penawaran kontrak.")
+        else:
+            st.success("Risiko rendah.")
